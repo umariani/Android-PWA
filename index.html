@@ -1,0 +1,1127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Stock Pro">
+<meta name="theme-color" content="#0a0f1e">
+<link rel="manifest" href="manifest.json">
+<title>Stock Analysis Pro</title>
+<style>
+  :root {
+    --bg:        #0a0f1e;
+    --surface:   #111827;
+    --surface2:  #1a2235;
+    --border:    #1e3a5f;
+    --accent:    #00c8ff;
+    --accent2:   #00ff9d;
+    --warn:      #ff4d6d;
+    --text:      #e2e8f0;
+    --muted:     #64748b;
+    --gold:      #ffd700;
+    --chart-h:   320px;
+    --font-mono: 'Courier New', monospace;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-size: 14px;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    overscroll-behavior: none;
+  }
+
+  /* ── TOP BAR ── */
+  header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 14px 6px;
+    flex-shrink: 0;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .app-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--accent);
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+  .btn-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .btn {
+    border: none;
+    border-radius: 6px;
+    padding: 8px 14px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: opacity .15s, transform .1s;
+    flex-shrink: 0;
+  }
+  .btn:active { opacity: .7; transform: scale(.97); }
+  .btn-quotes  { background: #00c8ff; color: #000; }
+  .btn-run     { background: #00ff9d; color: #000; }
+  .btn-clear   { background: #334155; color: #fff; }
+  .btn:disabled { opacity: .35; cursor: not-allowed; }
+
+  .status-pill {
+    font-size: 11px;
+    color: var(--muted);
+    margin-left: auto;
+    text-align: right;
+    line-height: 1.4;
+  }
+
+  /* ── PARAMS BAR ── */
+  .params-bar {
+    background: var(--surface2);
+    border-bottom: 1px solid var(--border);
+    padding: 8px 14px;
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .param-group {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .param-group label { font-size: 11px; color: var(--muted); white-space: nowrap; }
+  .param-group select, .param-group input {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    color: var(--accent);
+    font-size: 12px;
+    font-weight: 600;
+    padding: 3px 6px;
+    outline: none;
+    -webkit-appearance: none;
+  }
+  .param-group select { padding-right: 18px; }
+
+  /* ── MAIN CONTENT ── */
+  main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* ── TABS ── */
+  .tabs {
+    display: flex;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .tab {
+    flex: 1;
+    text-align: center;
+    padding: 10px 4px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    transition: color .15s;
+    letter-spacing: .04em;
+  }
+  .tab.active {
+    color: var(--accent);
+    border-bottom-color: var(--accent);
+  }
+
+  /* ── PANELS ── */
+  .panel { display: none; flex: 1; overflow-y: auto; }
+  .panel.active { display: flex; flex-direction: column; }
+
+  /* ── CHART PANEL ── */
+  #panel-chart {
+    padding: 10px;
+    gap: 10px;
+  }
+
+  .legend-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 12px;
+    line-height: 1.8;
+  }
+  .legend-row { display: flex; align-items: center; gap: 8px; }
+  .legend-dot { width: 24px; height: 3px; border-radius: 2px; flex-shrink: 0; }
+
+  canvas#chart {
+    width: 100%;
+    height: var(--chart-h);
+    border-radius: 8px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    display: block;
+  }
+
+  .perf-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 8px;
+  }
+  .kpi-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px;
+    text-align: center;
+  }
+  .kpi-label { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+  .kpi-value { font-size: 18px; font-weight: 700; margin-top: 3px; }
+  .kpi-value.pos { color: var(--accent2); }
+  .kpi-value.neg { color: var(--warn); }
+  .kpi-value.gold { color: var(--gold); }
+
+  /* ── LOG PANEL ── */
+  #panel-log {
+    padding: 10px;
+  }
+  #log-output {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px;
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    line-height: 1.6;
+    color: #a8c0d6;
+    white-space: pre-wrap;
+    word-break: break-all;
+    min-height: 200px;
+    flex: 1;
+  }
+
+  /* ── TOP10 PANEL ── */
+  #panel-top10 {
+    padding: 10px;
+    gap: 10px;
+  }
+
+  .section-title {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--muted);
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+
+  .top10-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+  }
+  .top10-table th {
+    background: var(--surface2);
+    color: var(--muted);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+    padding: 7px 6px;
+    text-align: right;
+    border-bottom: 1px solid var(--border);
+  }
+  .top10-table th:first-child { text-align: left; }
+  .top10-table td {
+    padding: 8px 6px;
+    border-bottom: 1px solid var(--surface2);
+    text-align: right;
+    font-family: var(--font-mono);
+  }
+  .top10-table td:first-child {
+    text-align: left;
+    font-weight: 700;
+    color: var(--accent);
+    font-family: inherit;
+  }
+  .top10-table tr:last-child td { border-bottom: none; }
+  .neg-val { color: var(--warn); }
+  .pos-val { color: var(--accent2); }
+
+  .history-scroll {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .history-table {
+    border-collapse: collapse;
+    font-size: 10.5px;
+    font-family: var(--font-mono);
+    min-width: 500px;
+  }
+  .history-table th {
+    background: var(--surface2);
+    color: var(--muted);
+    padding: 5px 8px;
+    font-size: 9.5px;
+    white-space: nowrap;
+    border-bottom: 1px solid var(--border);
+  }
+  .history-table td {
+    padding: 5px 8px;
+    border-bottom: 1px solid var(--surface2);
+    white-space: nowrap;
+    color: #a8c0d6;
+  }
+  .history-table td:first-child { color: var(--accent); font-weight: 600; }
+  .history-table tr:last-child td { border-bottom: none; }
+
+  /* ── LOADING OVERLAY ── */
+  #overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(10,15,30,.85);
+    z-index: 999;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+  }
+  #overlay.show { display: flex; }
+  .spinner {
+    width: 48px; height: 48px;
+    border: 4px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin .8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  #overlay-msg { color: var(--accent); font-size: 14px; font-weight: 600; }
+  #overlay-sub { color: var(--muted); font-size: 12px; }
+
+  /* ── TOAST ── */
+  #toast {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%) translateY(80px);
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 24px;
+    padding: 10px 20px;
+    font-size: 13px;
+    color: var(--text);
+    transition: transform .3s ease;
+    z-index: 900;
+    white-space: nowrap;
+  }
+  #toast.show { transform: translateX(-50%) translateY(0); }
+
+  /* scrollbar */
+  ::-webkit-scrollbar { width: 4px; height: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+</style>
+</head>
+<body>
+
+<!-- ── LOADING OVERLAY ── -->
+<div id="overlay">
+  <div class="spinner"></div>
+  <div id="overlay-msg">Fetching Quotes...</div>
+  <div id="overlay-sub">0 / 0 symbols</div>
+</div>
+
+<!-- ── TOAST ── -->
+<div id="toast"></div>
+
+<!-- ── HEADER ── -->
+<header>
+  <div class="app-title">📈 Stock Analysis Pro</div>
+  <div class="btn-row">
+    <button class="btn btn-quotes" id="btn-quotes" onclick="getQuotes()">Get Quotes</button>
+    <button class="btn btn-run"    id="btn-run"    onclick="runAnalysis()" disabled>Run Analysis</button>
+    <button class="btn btn-clear"                  onclick="clearAll()">Clear</button>
+    <div class="status-pill" id="status-pill">Ready</div>
+  </div>
+</header>
+
+<!-- ── PARAMS BAR ── -->
+<div class="params-bar">
+  <div class="param-group">
+    <label>Range</label>
+    <select id="param-range">
+      <option value="1y">1y</option>
+      <option value="2y" selected>2y</option>
+      <option value="5y">5y</option>
+    </select>
+  </div>
+  <div class="param-group">
+    <label>Top N</label>
+    <select id="param-top">
+      <option value="5">5</option>
+      <option value="10" selected>10</option>
+      <option value="15">15</option>
+    </select>
+  </div>
+  <div class="param-group">
+    <label>Perf Mth</label>
+    <select id="param-mth">
+      <option value="3">3</option>
+      <option value="6">6</option>
+      <option value="7" selected>7</option>
+      <option value="9">9</option>
+      <option value="12">12</option>
+    </select>
+  </div>
+  <div class="param-group">
+    <label>Symbols</label>
+    <select id="param-list">
+      <option value="mega">Mega-250</option>
+      <option value="tech">Tech-50</option>
+      <option value="mini">Mini-20</option>
+    </select>
+  </div>
+</div>
+
+<!-- ── TABS ── -->
+<div class="tabs">
+  <div class="tab active" data-panel="chart"  onclick="switchTab('chart')">Chart</div>
+  <div class="tab"        data-panel="top10"  onclick="switchTab('top10')">Top 10</div>
+  <div class="tab"        data-panel="log"    onclick="switchTab('log')">Log</div>
+</div>
+
+<!-- ── PANELS ── -->
+<main>
+
+  <!-- CHART PANEL -->
+  <div class="panel active" id="panel-chart">
+    <div class="perf-grid" id="kpi-row" style="display:none">
+      <div class="kpi-card">
+        <div class="kpi-label">Portfolio</div>
+        <div class="kpi-value gold" id="kpi-tot">—</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">QQQ</div>
+        <div class="kpi-value" id="kpi-qqq">—</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Ratio</div>
+        <div class="kpi-value pos" id="kpi-ratio">—</div>
+      </div>
+    </div>
+    <canvas id="chart"></canvas>
+    <div class="legend-box" id="legend-box" style="display:none">
+      <div class="legend-row"><div class="legend-dot" style="background:#00c8ff"></div><span id="leg-port">Portfolio (Blue)</span></div>
+      <div class="legend-row"><div class="legend-dot" style="background:#ff4d6d"></div><span id="leg-qqq">QQQ (Red)</span></div>
+      <div class="legend-row"><div class="legend-dot" style="background:#00ff9d"></div><span id="leg-ma">MA-7mth (Green)</span></div>
+    </div>
+    <div id="chart-placeholder" style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:280px;color:#334155;gap:12px;">
+      <div style="font-size:48px">📊</div>
+      <div style="font-size:14px;font-weight:600;">Tap "Get Quotes" then "Run Analysis"</div>
+      <div style="font-size:12px;color:#475569;">Fetches monthly prices from Yahoo Finance<br>and ranks stocks by momentum performance</div>
+    </div>
+  </div>
+
+  <!-- TOP 10 PANEL -->
+  <div class="panel" id="panel-top10">
+    <div id="top10-placeholder" style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:300px;color:#334155;gap:12px;">
+      <div style="font-size:48px">🏆</div>
+      <div style="font-size:14px;font-weight:600;">Run analysis to see top ranked stocks</div>
+    </div>
+    <div id="top10-content" style="display:none;gap:10px;flex-direction:column">
+      <div>
+        <div class="section-title">Current Holdings — Month vs Now</div>
+        <table class="top10-table" id="holdings-table">
+          <thead><tr>
+            <th>Sym</th><th>Mth Open</th><th>Now</th><th>Chg $</th><th>Chg %</th>
+          </tr></thead>
+          <tbody id="holdings-body"></tbody>
+        </table>
+      </div>
+      <div>
+        <div class="section-title" style="margin-top:4px">Rankings History (last periods →)</div>
+        <div class="history-scroll">
+          <table class="history-table" id="history-table">
+            <thead id="history-head"></thead>
+            <tbody id="history-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- LOG PANEL -->
+  <div class="panel" id="panel-log">
+    <div id="log-output">Ready. Tap "Get Quotes" to begin.\n\nThis app fetches monthly OHLC data from Yahoo Finance\nfor 250 symbols, computes momentum performance ratios,\nand ranks stocks to form a rotating Top-N portfolio.\n\n⚠️  Requires internet connection for live data.</div>
+  </div>
+
+</main>
+
+<script>
+'use strict';
+
+// ═══════════════════════════════════════════════════════════
+//  SYMBOL LISTS
+// ═══════════════════════════════════════════════════════════
+const LISTS = {
+  mega: ["QQQ","SPY","NVDA","AAPL","GOOGL","MSFT","AMZN","AVGO","META","TSLA",
+    "TSM","BRK-B","WMT","LLY","JPM","V","ORCL","MA","JNJ","XOM","PLTR","NFLX",
+    "ASML","BAC","ABBV","COST","HD","BABA","AMD","PG","GE","UNH","CSCO","KO",
+    "CVX","WFC","IBM","SAP","MS","CAT","GS","TM","MU","AXP","HSBC","NVS","MRK",
+    "CRM","RTX","PM","RY","APP","MCD","NVO","TMUS","ABT","TMO","SHOP","PEP",
+    "SHEL","AMAT","LRCX","C","DIS","LIN","ISRG","QCOM","INTU","BX","MUFG","GEV",
+    "INTC","NOW","BLK","UBER","T","TJX","VZ","SCHW","AMGN","BKNG","HDB","NEE",
+    "ACN","SAN","TXN","SONY","DHR","PDD","APH","ANET","KLAC","BA","TD","BHP",
+    "SPGI","COF","GILD","ADBE","PFE","UL","UNP","TTE","ARM","LOW","PGR","BSX",
+    "ADI","UBS","SYK","PANW","DE","BBVA","ETN","RIO","WELL","MDT","CRWD","BUD",
+    "PLD","SPOT","BTI","HON","SMFG","KKR","CB","SNY","COP","SCCO","VRTX","PH",
+    "LMT","HCA","CEG","IBN","ADP","HOOD","NEM","BMY","ENB","BN","MELI","CVS",
+    "MCK","CVNA","NKE","CMCSA","CME","MO","DASH","GSK","SBUX","BMO","ICE","SO",
+    "SOMN","MRSH","MFG","GD","BNS","BP","MMM","DUK","NTES","CDNS","WM","MCO",
+    "TT","BAM","SNPS","DELL","APO","CM","UPS","CRH","AMT","AEM","USB","PNC",
+    "NU","BCS","BK","NOC","SHW","MAR","ELV","HWM","ORLY","ING","ABNB","PBR",
+    "EMR","REGN","RCL","AON","GM","GLW","CTAS","ITUB","ITW","ECL","SNOW","NGG",
+    "SE","EQIX","LYG","CI","RELX","INFY","WMB","TDG","B","MNST","COIN","MRVL",
+    "NET","DB","CMI","JCI","MDLZ","CSX","EPD","CNQ","SPG","FCX","TEL","CP","COR",
+    "FDX","NSC","RSG","AJG","NWG","PWR","RACE","HLT","AMX","TFC","TRV","CL",
+    "ADSK","STX","RBLX","VRT","FTNT","AEP","MSI","WDC","CNI","AGX","MFC","KMI"],
+  tech: ["QQQ","SPY","NVDA","AAPL","MSFT","AMZN","META","GOOGL","TSLA","AVGO",
+    "AMD","INTC","CRM","ORCL","ADBE","QCOM","TXN","AMAT","LRCX","KLAC",
+    "MRVL","MU","STX","WDC","DELL","HPQ","IBM","CSCO","PANW","CRWD",
+    "NET","SNOW","PLTR","NOW","UBER","LYFT","SHOP","COIN","HOOD","ANET",
+    "ARM","FTNT","INTU","ADSK","NFLX","SPOT","RBLX","U","ABNB","BKNG"],
+  mini: ["QQQ","SPY","NVDA","AAPL","MSFT","AMZN","META","GOOGL","TSLA","AVGO",
+    "AMD","INTC","MU","AMAT","LRCX","CRWD","NOW","PLTR","ARM","MRVL"]
+};
+
+// ═══════════════════════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════════════════════
+let aList        = [];   // 2D: [symIdx][priceCol], col 0 = symbol string
+let aClosedPrices= [];   // same shape
+let timestamps   = [];   // epoch array from QQQ
+let dataLen      = 0;
+let analysisRan  = false;
+let aSumTotal    = [];   // [nbr[], qqq[], tot[]]
+
+// ═══════════════════════════════════════════════════════════
+//  HELPERS
+// ═══════════════════════════════════════════════════════════
+const $ = id => document.getElementById(id);
+const log = msg => { $('log-output').textContent += msg + '\n'; $('log-output').scrollTop = 9e9; };
+const status = msg => { $('status-pill').textContent = msg; };
+const overlay = (show, msg='', sub='') => {
+  $('overlay').classList.toggle('show', show);
+  $('overlay-msg').textContent = msg;
+  $('overlay-sub').textContent = sub;
+};
+function toast(msg, ms=2500) {
+  const el = $('toast'); el.textContent = msg;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), ms);
+}
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.panel === name));
+  document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === 'panel-' + name));
+}
+
+function params() {
+  return {
+    range:    $('param-range').value,
+    top10:    +$('param-top').value,
+    rangeMth: +$('param-mth').value,
+    symbols:  LISTS[$('param-list').value]
+  };
+}
+
+function epochToYM(epoch) {
+  const d = new Date(epoch * 1000);
+  return { y: d.getUTCFullYear(), m: d.getUTCMonth() };
+}
+function epochToLabel(epoch) {
+  const d = new Date(epoch * 1000);
+  const mn = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  return mn[d.getUTCMonth()] + " '" + String(d.getUTCFullYear()).slice(2);
+}
+
+function numFmt(n) {
+  n = +n;
+  if (isNaN(n)) return '—';
+  return n.toFixed(2);
+}
+
+// ═══════════════════════════════════════════════════════════
+//  GET QUOTES  (Yahoo Finance v8 chart API via CORS proxy)
+// ═══════════════════════════════════════════════════════════
+async function getQuotes() {
+  const p = params();
+  const syms = p.symbols;
+  aList = []; aClosedPrices = []; timestamps = []; dataLen = 0; analysisRan = false;
+  $('btn-run').disabled = true;
+  $('btn-quotes').disabled = true;
+  $('log-output').textContent = '';
+  log('=== Get Quotes started ===');
+  log(`Symbols: ${syms.length}  Range: ${p.range}  Interval: 1mo`);
+
+  overlay(true, 'Fetching Quotes…', `0 / ${syms.length}`);
+
+  // Yahoo Finance CORS proxies — try in order
+  const PROXIES = [
+    sym => `https://query1.finance.yahoo.com/v8/finance/chart/${sym}?interval=1mo&range=${p.range}`,
+    sym => `https://query2.finance.yahoo.com/v8/finance/chart/${sym}?interval=1mo&range=${p.range}`
+  ];
+
+  let ok = 0, fail = 0;
+
+  for (let i = 0; i < syms.length; i++) {
+    const sym = syms[i];
+    $('overlay-sub').textContent = `${i+1} / ${syms.length}  —  ${sym}`;
+    if ((i+1) % 10 === 0) { status(`Fetching ${i+1}/${syms.length}`); await sleep(0); }
+
+    let data = null;
+    for (const urlFn of PROXIES) {
+      try {
+        const r = await fetch(urlFn(sym), { headers: { 'Accept': 'application/json' }, signal: AbortSignal.timeout(8000) });
+        if (!r.ok) continue;
+        const j = await r.json();
+        if (j?.chart?.result?.[0]) { data = j.chart.result[0]; break; }
+      } catch(e) {}
+    }
+
+    if (!data) {
+      log(`SKIP ${sym}: no data`);
+      fail++;
+      continue;
+    }
+
+    const ts     = data.timestamp || [];
+    const meta   = data.meta || {};
+    const quote  = data.indicators?.quote?.[0] || {};
+    const adjc   = data.indicators?.adjclose?.[0]?.adjclose;
+    const opens  = quote.open  || [];
+    const closes = adjc || quote.close || [];
+
+    if (!ts.length || !opens.length) { log(`SKIP ${sym}: empty`); fail++; continue; }
+
+    // Fill nulls
+    for (let k = 0; k < closes.length; k++) {
+      if (closes[k] == null || isNaN(closes[k])) closes[k] = closes[k-1] ?? opens[k] ?? 0;
+      if (opens[k]  == null || isNaN(opens[k]))  opens[k]  = opens[k-1]  ?? closes[k] ?? 0;
+    }
+
+    // Store QQQ timestamps as reference
+    if (sym === 'QQQ') {
+      timestamps = [...ts];
+      dataLen    = ts.length;
+      log(`QQQ: ${dataLen} months loaded`);
+    }
+
+    // Build row: [symbol, price1, price2, ...]
+    // Use open prices, last entry = last close (Ring app logic)
+    const prices = [...opens];
+    if (prices.length) prices[prices.length-1] = closes[closes.length-1] ?? prices[prices.length-1];
+
+    aList.push([sym, ...prices]);
+    ok++;
+    log(`OK  ${i+1}  ${sym}  (${prices.length} pts)`);
+    await sleep(0); // yield to browser
+  }
+
+  // Normalise row lengths to dataLen
+  if (dataLen > 0) {
+    for (let r = 0; r < aList.length; r++) {
+      const row = aList[r];
+      const lenNow = row.length - 1; // prices
+      if (lenNow < dataLen) {
+        const pad = row[1]; // earliest price
+        const fill = Array(dataLen - lenNow).fill(pad);
+        row.splice(1, 0, ...fill);
+      } else if (lenNow > dataLen) {
+        row.splice(1, lenNow - dataLen);
+      }
+    }
+  }
+
+  aClosedPrices = aList.map(r => [...r]);
+
+  overlay(false);
+  $('btn-quotes').disabled = false;
+
+  if (ok === 0) {
+    toast('❌ No data received. Check internet connection.', 4000);
+    log('\nERROR: No data. CORS blocked or no internet.');
+    status('Error');
+    return;
+  }
+
+  $('btn-run').disabled = false;
+  status(`${ok} loaded, ${fail} skipped`);
+  log(`\nDone: ${ok} symbols loaded, ${fail} failed.`);
+  log('Tap "Run Analysis" to compute rankings.');
+  toast(`✅ ${ok} symbols loaded`);
+}
+
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+// ═══════════════════════════════════════════════════════════
+//  RUN ANALYSIS — port of Ring YearlyReturns() pipeline
+// ═══════════════════════════════════════════════════════════
+function runAnalysis() {
+  if (!aList.length) { toast('Get Quotes first'); return; }
+  const p = params();
+  const { top10, rangeMth } = p;
+
+  $('btn-run').disabled = true;
+  overlay(true, 'Running Analysis…', 'Computing momentum…');
+  setTimeout(() => {
+    try {
+      _runAnalysis(top10, rangeMth);
+    } catch(e) {
+      log('ERROR: ' + e.message);
+      toast('Analysis error — see Log', 3000);
+    } finally {
+      overlay(false);
+      $('btn-run').disabled = false;
+    }
+  }, 50);
+}
+
+function _runAnalysis(top10, rangeMth) {
+  const nRows = aList.length;
+  if (!nRows) return;
+  const nCols = aList[0].length; // incl symbol at [0]
+  log(`\n=== Run Analysis ===`);
+  log(`Symbols: ${nRows}  Cols: ${nCols}  Top: ${top10}  PerfMth: ${rangeMth}`);
+
+  // ─── 1. CalcPerformance → pList  ─────────────────────────
+  // pList[r][c] = aList[r][c] / aList[r][c - rangeMth]
+  const pList = aList.map(row => row.map(() => 0));
+  for (let r = 0; r < nRows; r++) {
+    const row = aList[r];
+    if (typeof row[0] === 'string' && row[0].startsWith('Date')) continue;
+    for (let c = rangeMth + 1; c < nCols; c++) {
+      const end   = +row[c];
+      const start = +row[c - rangeMth];
+      if (!start) { pList[r][c] = 1; continue; }
+      pList[r][c] = end / start;
+    }
+  }
+
+  // ─── 2. SortPerformance → nList  ─────────────────────────
+  // nList[r][c] = symbol name ranked at position r for column c
+  const nList = aList.map(row => row.map(() => ''));
+  for (let r = 0; r < nRows; r++) nList[r][0] = aList[r][0];
+
+  for (let c = rangeMth + 1; c < nCols; c++) {
+    // collect [sym, perf] pairs
+    const pairs = aList.map((row, r) => ({ sym: row[0], perf: pList[r][c] }));
+    pairs.sort((a, b) => b.perf - a.perf); // desc
+    for (let r = 0; r < pairs.length; r++) {
+      nList[r][c] = pairs[r].sym;
+    }
+  }
+
+  // ─── 3. GenerateRank → rList  ────────────────────────────
+  // rList[r][c] = rank (1-based) of symbol aList[r][0] in nList col c
+  const rList = aList.map(row => row.map(() => 0));
+  for (let r = 0; r < nRows; r++) {
+    const sym = aList[r][0];
+    for (let c = rangeMth + 1; c < nCols; c++) {
+      // find position of sym in nList col c
+      let rank = 0;
+      for (let k = 0; k < nRows; k++) {
+        if (nList[k][c] === sym) { rank = k + 1; break; }
+      }
+      rList[r][c] = rank;
+    }
+  }
+
+  // ─── 4. BuyRank → bList  ─────────────────────────────────
+  const bList = aList.map(row => row.map(() => 0));
+  for (let r = 0; r < nRows; r++) bList[r][0] = aList[r][0];
+  for (let c = rangeMth + 1; c < nCols; c++) {
+    for (let r = 0; r < nRows; r++) {
+      if (rList[r][c] > 0 && rList[r][c] <= top10) {
+        bList[r][c] = +aList[r][c];
+      }
+    }
+  }
+
+  // ─── 5. CalcGain → gList  ────────────────────────────────
+  const gList = aList.map(row => row.map(() => 0));
+  for (let c = rangeMth + 1; c < nCols - 1; c++) {
+    for (let r = 0; r < nRows; r++) {
+      if (bList[r][c] > 0) {
+        const buy  = bList[r][c];
+        const sell = +aList[r][c + 1];
+        gList[r][c] = sell / buy;
+      }
+    }
+  }
+
+  // ─── 6. MonthlyGain + Compounding → cList  ───────────────
+  // mList last row = TOT  (avg gain across top10 for each col)
+  const mListTOT = new Array(nCols).fill(0);
+  for (let c = rangeMth + 1; c < nCols - 1; c++) {
+    let sum = 0;
+    for (let r = 0; r < nRows; r++) sum += gList[r][c];
+    mListTOT[c] = sum / top10;
+  }
+
+  // compound TOT
+  const cListTOT = new Array(nCols).fill(0);
+  let compound = 1;
+  for (let c = rangeMth + 1; c < nCols - 1; c++) {
+    if (mListTOT[c] !== 0) {
+      compound *= mListTOT[c];
+      cListTOT[c] = compound;
+    }
+  }
+
+  // ─── 7. SummaryTotal  ────────────────────────────────────
+  // QQQ row = row 0 in aList (always first)
+  const qqqRow = aList.find(r => r[0] === 'QQQ') || aList[0];
+  const qInit  = +qqqRow[rangeMth + 1];
+
+  const nbrs  = [];
+  const qqqs  = [];
+  const tots  = [];
+
+  for (let c = rangeMth + 1; c < nCols - 1; c++) {
+    const qChg = qInit ? +qqqRow[c] / qInit : 1;
+    const tCmp = cListTOT[c] || 1;
+    nbrs.push(c - (rangeMth + 1));
+    qqqs.push(qChg);
+    tots.push(tCmp);
+  }
+
+  // align tot (insert 1 at start, ring "Shift right 1")
+  tots.unshift(1);
+  if (tots.length > qqqs.length) tots.pop();
+
+  aSumTotal = [nbrs, qqqs, tots];
+  analysisRan = true;
+
+  // ─── KPIs  ───────────────────────────────────────────────
+  const maxQQQ = qqqs[qqqs.length - 1] || 1;
+  const maxTOT = tots[tots.length - 1] || 1;
+  const ratio  = (maxQQQ > 1) ? ((maxTOT - 1) / (maxQQQ - 1)) : maxTOT;
+
+  const avgPct = _calcAvgPct(top10, nCols, nList, aList);
+  const qqqPct = _lastMonthPct(qqqRow);
+  const spyRow = aList.find(r => r[0] === 'SPY');
+  const spyPct = spyRow ? _lastMonthPct(spyRow) : null;
+
+  log(`\nPerformance Summary:`);
+  log(`  Portfolio TOT: ${maxTOT.toFixed(2)}x`);
+  log(`  QQQ:           ${maxQQQ.toFixed(2)}x`);
+  log(`  Ratio:         ${ratio.toFixed(2)}`);
+  log(`  Avg Pct (Top${top10}): ${avgPct.toFixed(2)}%`);
+  log(`  QQQ Pct: ${qqqPct.toFixed(2)}%`);
+  if (spyPct !== null) log(`  SPY Pct: ${spyPct.toFixed(2)}%`);
+
+  // ─── ShowTop10  ──────────────────────────────────────────
+  const top10Syms = _getTop10(nList, top10, nCols);
+  log(`\nTop ${top10} now: ${top10Syms.join(', ')}`);
+
+  // ─── Update UI  ──────────────────────────────────────────
+  updateChart(aSumTotal, rangeMth);
+  updateTop10(top10Syms, nList, top10, nCols, aList, bList);
+  updateKPIs(maxTOT, maxQQQ, ratio);
+
+  log('\n=== Analysis complete ===');
+  status(`Top${top10}: ${top10Syms.slice(0,5).join(' ')}…`);
+  toast('✅ Analysis complete', 2000);
+  switchTab('chart');
+}
+
+function _lastMonthPct(row) {
+  const n = row.length;
+  if (n < 3) return 0;
+  const cur  = +row[n-1];
+  const prev = +row[n-2];
+  return prev ? (cur/prev*100 - 100) : 0;
+}
+
+function _calcAvgPct(top10, nCols, nList, aList) {
+  const syms = _getTop10(nList, top10, nCols);
+  let sum = 0;
+  for (const sym of syms) {
+    const row = aList.find(r => r[0] === sym);
+    if (row) sum += _lastMonthPct(row);
+  }
+  return sum / (syms.length || 1);
+}
+
+function _getTop10(nList, top10, nCols) {
+  // last column = most recent
+  const c = nCols - 1;
+  const out = [];
+  for (let r = 0; r < top10 && r < nList.length; r++) {
+    if (nList[r][c]) out.push(nList[r][c]);
+  }
+  return out;
+}
+
+// ═══════════════════════════════════════════════════════════
+//  DRAW CHART
+// ═══════════════════════════════════════════════════════════
+function updateChart([nbrs, qqqs, tots], rangeMth) {
+  const canvas = $('chart');
+  const dpr    = window.devicePixelRatio || 1;
+  const W      = canvas.clientWidth  || 340;
+  const H      = +getComputedStyle(document.documentElement).getPropertyValue('--chart-h').replace('px','') || 320;
+  canvas.width  = W * dpr;
+  canvas.height = H * dpr;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+
+  const pad = { t: 14, r: 14, b: 44, l: 46 };
+  const cw  = W - pad.l - pad.r;
+  const ch  = H - pad.t - pad.b;
+
+  // background
+  ctx.fillStyle = '#111827';
+  ctx.fillRect(0, 0, W, H);
+
+  const n = Math.min(qqqs.length, tots.length);
+  if (!n) return;
+
+  const allVals = [...qqqs, ...tots].filter(v => v > 0);
+  let minV = Math.min(...allVals) * 0.97;
+  let maxV = Math.max(...allVals) * 1.03;
+  if (minV === maxV) { minV -= 0.1; maxV += 0.1; }
+  const range = maxV - minV;
+
+  const xOf = i => pad.l + (i / (n - 1)) * cw;
+  const yOf = v => pad.t + ch - (v - minV) / range * ch;
+
+  // ── grid lines
+  ctx.strokeStyle = '#1e3a5f';
+  ctx.lineWidth   = 1;
+  const steps = 6;
+  for (let s = 0; s <= steps; s++) {
+    const v = minV + (range * s / steps);
+    const y = yOf(v);
+    ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(pad.l + cw, y); ctx.stroke();
+    ctx.fillStyle = '#4a6785';
+    ctx.font      = '9px sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText(v.toFixed(2), pad.l - 4, y + 3);
+  }
+
+  // ── vertical month lines + X labels
+  const mns = ['J','F','M','A','M','J','J','A','S','O','N','D'];
+  const now = new Date();
+  let mIdx  = now.getUTCMonth(); // current month
+  ctx.strokeStyle = '#1a2b40';
+  ctx.fillStyle   = '#4a6785';
+  ctx.font        = '9px sans-serif';
+  ctx.textAlign   = 'center';
+  const step = Math.max(1, Math.floor(n / 12));
+  for (let i = 0; i < n; i++) {
+    if (i % step !== 0 && i !== n-1) continue;
+    const x  = xOf(i);
+    const mo = ((mIdx - (n - 1 - i)) % 12 + 12) % 12;
+    ctx.beginPath(); ctx.moveTo(x, pad.t); ctx.lineTo(x, pad.t + ch); ctx.stroke();
+    ctx.fillText(mns[mo], x, H - pad.b + 12);
+    if (i === 0 || i === n - 1) {
+      ctx.fillStyle = '#64748b';
+      const ago = n - 1 - i;
+      ctx.fillText(ago === 0 ? 'Now' : `${ago}mo`, x, H - pad.b + 24);
+      ctx.fillStyle = '#4a6785';
+    }
+  }
+
+  // ── 1.00 baseline
+  if (1.0 >= minV && 1.0 <= maxV) {
+    const y1 = yOf(1.0);
+    ctx.strokeStyle = '#2563eb44';
+    ctx.lineWidth   = 1;
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath(); ctx.moveTo(pad.l, y1); ctx.lineTo(pad.l + cw, y1); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#3b82f6';
+    ctx.font      = '9px sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText('1.00', pad.l + 3, y1 - 3);
+  }
+
+  // ── QQQ curve (red)
+  drawCurve(ctx, qqqs, n, xOf, yOf, '#ff4d6d', 2);
+
+  // ── Moving average of tots (green)
+  const maPeriod = Math.max(1, rangeMth);
+  const maVals   = new Array(n).fill(null);
+  for (let i = maPeriod - 1; i < n; i++) {
+    let s = 0, cnt = 0;
+    for (let j = i - maPeriod + 1; j <= i; j++) { if (tots[j] > 0) { s += tots[j]; cnt++; } }
+    maVals[i] = cnt ? s / cnt : null;
+  }
+  drawCurve(ctx, maVals, n, xOf, yOf, '#00ff9d', 2, true);
+
+  // ── Portfolio curve (blue)
+  drawCurve(ctx, tots, n, xOf, yOf, '#00c8ff', 2.5);
+
+  // ── Axes
+  ctx.strokeStyle = '#334155';
+  ctx.lineWidth   = 1;
+  ctx.beginPath();
+  ctx.moveTo(pad.l, pad.t); ctx.lineTo(pad.l, pad.t + ch);
+  ctx.moveTo(pad.l, pad.t + ch); ctx.lineTo(pad.l + cw, pad.t + ch);
+  ctx.stroke();
+
+  // ── legend update
+  const p = aSumTotal;
+  const last  = tots[tots.length-1]  || 0;
+  const last2 = tots[tots.length-2]  || last;
+  const qLast = qqqs[qqqs.length-1]  || 0;
+  const pct   = last2 ? ((last/last2 - 1)*100).toFixed(2) : '—';
+  const ratio = (qLast > 1) ? ((last - 1)/(qLast - 1)).toFixed(2) : '—';
+  $('leg-port').textContent = `Portfolio (Blue)  ${last.toFixed(2)} → ${last.toFixed(2)}  ${pct}%`;
+  $('leg-qqq').textContent  = `QQQ (Red)  ${qLast.toFixed(2)}`;
+  $('leg-ma').textContent   = `MA-${rangeMth}mth (Green)`;
+  $('legend-box').style.display = 'block';
+  $('chart-placeholder').style.display = 'none';
+}
+
+function drawCurve(ctx, vals, n, xOf, yOf, color, lw, skipNull=false) {
+  ctx.strokeStyle = color;
+  ctx.lineWidth   = lw;
+  ctx.beginPath();
+  let started = false;
+  for (let i = 0; i < n; i++) {
+    const v = vals[i];
+    if (v == null || v <= 0) { if (skipNull) started = false; continue; }
+    const x = xOf(i), y = yOf(v);
+    if (!started) { ctx.moveTo(x, y); started = true; }
+    else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+}
+
+// ═══════════════════════════════════════════════════════════
+//  UPDATE KPIs
+// ═══════════════════════════════════════════════════════════
+function updateKPIs(tot, qqq, ratio) {
+  $('kpi-tot').textContent   = tot.toFixed(2) + 'x';
+  $('kpi-qqq').textContent   = qqq.toFixed(2) + 'x';
+  $('kpi-ratio').textContent = ratio.toFixed(2);
+  $('kpi-qqq').className     = 'kpi-value ' + (qqq >= 1 ? 'pos' : 'neg');
+  $('kpi-row').style.display = 'grid';
+}
+
+// ═══════════════════════════════════════════════════════════
+//  UPDATE TOP10 TABLE
+// ═══════════════════════════════════════════════════════════
+function updateTop10(top10Syms, nList, top10, nCols, aList, bList) {
+  const tbody = $('holdings-body');
+  tbody.innerHTML = '';
+  const n = aList[0]?.length || 0;
+
+  for (const sym of top10Syms) {
+    const row = aList.find(r => r[0] === sym);
+    if (!row) continue;
+    const cur  = +row[n-1];
+    const prev = +row[n-2];
+    const chg  = cur - prev;
+    const pct  = prev ? (cur/prev*100 - 100) : 0;
+    const neg  = chg < 0;
+    const tr   = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${sym}</td>
+      <td>${numFmt(prev)}</td>
+      <td>${numFmt(cur)}</td>
+      <td class="${neg?'neg-val':'pos-val'}">${chg >= 0?'+':''}${numFmt(chg)}</td>
+      <td class="${neg?'neg-val':'pos-val'}">${pct >= 0?'+':''}${numFmt(pct)}%</td>`;
+    tbody.appendChild(tr);
+  }
+
+  // History table: last ~10 periods
+  const HIST_COLS = 8;
+  const startC = Math.max(1, nCols - HIST_COLS);
+  const thead = $('history-head');
+  const hbody = $('history-body');
+  thead.innerHTML = ''; hbody.innerHTML = '';
+  const htr = document.createElement('tr');
+  htr.innerHTML = '<th>Rank</th>';
+  for (let c = startC; c < nCols; c++) {
+    const ts = timestamps[c - 1]; // offset: col 1 = ts[0]
+    htr.innerHTML += `<th>${ts ? epochToLabel(ts) : 'c'+c}</th>`;
+  }
+  const theadRow = document.createElement('thead');
+  theadRow.appendChild(htr);
+  thead.parentNode && thead.parentNode.replaceChild(theadRow, thead);
+
+  for (let r = 0; r < top10; r++) {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>#${r+1}</td>`;
+    for (let c = startC; c < nCols; c++) {
+      tr.innerHTML += `<td>${nList[r]?.[c] || '—'}</td>`;
+    }
+    hbody.appendChild(tr);
+  }
+
+  $('top10-placeholder').style.display = 'none';
+  $('top10-content').style.display = 'flex';
+}
+
+// ═══════════════════════════════════════════════════════════
+//  CLEAR
+// ═══════════════════════════════════════════════════════════
+function clearAll() {
+  aList = []; aClosedPrices = []; timestamps = []; dataLen = 0; analysisRan = false;
+  $('btn-run').disabled = true;
+  $('log-output').textContent = 'Cleared.\n';
+  $('holdings-body').innerHTML = '';
+  $('history-body').innerHTML  = '';
+  $('top10-placeholder').style.display = 'flex';
+  $('top10-content').style.display     = 'none';
+  $('chart-placeholder').style.display = 'flex';
+  $('legend-box').style.display        = 'none';
+  $('kpi-row').style.display           = 'none';
+  const ctx = $('chart').getContext('2d');
+  ctx.clearRect(0, 0, $('chart').width, $('chart').height);
+  status('Ready');
+  toast('Cleared');
+}
+
+// ═══════════════════════════════════════════════════════════
+//  RESIZE CHART ON ORIENTATION CHANGE
+// ═══════════════════════════════════════════════════════════
+window.addEventListener('resize', () => {
+  if (analysisRan && aSumTotal.length) {
+    const p = params();
+    setTimeout(() => updateChart(aSumTotal, p.rangeMth), 100);
+  }
+});
+
+// ═══════════════════════════════════════════════════════════
+//  SERVICE WORKER REGISTRATION
+// ═══════════════════════════════════════════════════════════
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  });
+}
+</script>
+</body>
+</html>
